@@ -2,6 +2,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using Eagle.Api.Models;
+
 namespace Eagle.Api.Controllers
 {
     [Route("api/v1/[controller]")]
@@ -19,15 +21,20 @@ namespace Eagle.Api.Controllers
         #region LogIn
 
         [HttpPost]
+        [Route("login")]
      
-        public IActionResult Login(string username, string password)
+        public IActionResult Login([FromBody] LoginRequest request)
         {
 
-            if (username == "admin" && password == "password")
+            if (request.Username == "admin" && request.Password == "password")
             {
-                var accessToken = _authService.CreateAccessToken("1", username, new List<string> { "Admin" });
+                var accessToken = _authService.CreateAccessToken("1", request.Username, new List<string> { "Admin" });
+                Console.WriteLine("Login request handled by {Instance}"+ Environment.MachineName);
+
                 return Ok(new { AccessToken = accessToken });
             }
+
+
 
             return Unauthorized();
         }

@@ -1,0 +1,72 @@
+services:
+
+  reverse-proxy:
+    image: eagle-nginx:v1.0.0
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    networks:
+      - frontend-network
+    ports:
+      - "81:80"
+    depends_on:
+      - web
+
+  web:
+    image: eagle-web:v1.0.0
+    build:
+      context: .
+      dockerfile: Eagle.Web/Dockerfile
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8800"
+      Api__BaseUrl: "http://internal-lb:6060/api/v1"
+    networks:
+      - frontend-network
+
+  internal-lb:
+    image: eagle-internal-lb:v1.0.0
+    build:
+      context: .
+      dockerfile: InternalLB/Dockerfile
+
+    networks:
+      - frontend-network
+      - backend-network
+
+  api1:
+    image: eagle-api:v1.0.0
+    build:
+      context: .
+      dockerfile: Eagle.Api/Dockerfile
+
+    environment:
+      ASPNETCORE_HTTP_PORTS: "7070"
+    networks:
+      - backend-network
+
+  api2:
+    image: eagle-api:v1.0.0
+    build:
+      context: .
+      dockerfile: Eagle.Api/Dockerfile
+
+    environment:  
+      ASPNETCORE_HTTP_PORTS: "7070"
+    networks:
+      - backend-network
+
+  api3:
+    image: eagle-api:v1.0.0
+    build:
+      context: .
+      dockerfile: Eagle.Api/Dockerfile
+
+    environment:
+      ASPNETCORE_HTTP_PORTS: "7070"
+    networks:
+      - backend-network      
+
+
+networks:
+  frontend-network:
+  backend-network:

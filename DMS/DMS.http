@@ -1,0 +1,6 @@
+@DMS_HostAddress = http://localhost:5275
+
+GET {{DMS_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
