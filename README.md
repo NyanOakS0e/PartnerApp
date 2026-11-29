@@ -1,6 +1,6 @@
 # LevelUp
 
-LevelUp is a .NET 10 solution for partner operations. It includes a login web app, a JWT authentication API, a distribution management API, and an e-refill API, plus nginx for public entry and internal load balancing.
+LevelUp is a .NET 10 solution for partner operations. It includes a login web app, a JWT authentication API, a distribution management service (DMS), an e-refill API, nginx for public entry, and an internal load balancer.
 
 The Visual Studio solution is `Eagle.slnx`.
 
@@ -11,11 +11,11 @@ The Visual Studio solution is `Eagle.slnx`.
 | [Eagle.Web](Eagle.Web) | ASP.NET Core MVC login UI | http://localhost:5187 | https://localhost:7241 |
 | [Eagle.Api](Eagle.Api) | Authentication API (JWT, OpenAPI, Scalar) | http://localhost:5081 | https://localhost:7224 |
 | [DMS](DMS) | Distribution management API for partners | http://localhost:5275 | https://localhost:7174 |
-| [Erefill](Erefill) | E-refill API (partner MPIN data model) | http://localhost:5128 | https://localhost:7014 |
+| [Erefill](Erefill) | E-refill API for partner MPIN verification | http://localhost:5128 | https://localhost:7014 |
 | [nginx](nginx) | Public reverse proxy | host port 81 | — |
 | [InternalLB](InternalLB) | Internal load balancer for Eagle.Api | container port 6060 | — |
 
-`docker-compose.yml` runs the web app, three copies of Eagle.Api, the public proxy, and the internal load balancer. DMS and Erefill have Dockerfiles and run on their own; they are not part of that compose file yet.
+`docker-compose.yml` runs the web app, three Eagle.Api replicas, DMS, E-refill, nginx, and the internal load balancer.
 
 ## Architecture
 
@@ -28,31 +28,38 @@ flowchart LR
     api1[Eagle.Api api1 :7070]
     api2[Eagle.Api api2 :7070]
     api3[Eagle.Api api3 :7070]
-    dms[DMS]
-    erefill[Erefill]
-    sql[(SQL Server)]
+    dms[DMS :6060]
+    erefill[E-refill :5050]
+    sql[(SQL Server on host)]
 
     browser --> proxy --> web
     web --> lb
     lb --> api1
     lb --> api2
     lb --> api3
+    api1 --> dms
+    api2 --> dms
+    api3 --> dms
+    api1 --> erefill
+    api2 --> erefill
+    api3 --> erefill
     dms --> sql
     erefill --> sql
 ```
 
-- The public proxy listens on host port **81** and forwards `/` to `web:8800`.
-- Eagle.Web posts logins to `Api:BaseUrl` plus `/account/login`. Compose sets that base URL to `http://internal-lb:6060/api/v1`.
-- InternalLB listens on **6060** and round-robins requests across `api1`, `api2`, and `api3` on port **7070**.
-- Two Docker networks keep the split: `frontend-network` (proxy, web, load balancer) and `backend-network` (load balancer and API replicas).
+- The public proxy publishes host port **81** and forwards requests to `web:8800`.
+- Eagle.Web calls `Api:BaseUrl` plus `/account/login-sync`. Compose sets the base URL to `http://internal-lb:6060/api/v1`.
+- InternalLB listens on **6060** and distributes requests across `api1`, `api2`, and `api3` on port **7070**.
+- Eagle.Api calls DMS at `http://dms:6060/api/v1/` and E-refill at `http://erefill:5050/api/v1/` inside Compose.
+- `frontend-network` connects the proxy, web app, and load balancer. `backend-network` connects the load balancer, Eagle.Api replicas, DMS, and E-refill.
 
 ## Requirements
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) for the compose stack
-- SQL Server for DMS and Erefill (databases `DMS` and `Erefill`)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) for the Compose stack
+- SQL Server with the `DMS` and `Erefill` databases
 
-## Run the web stack with Docker
+## Run the Docker stack
 
 From the repository root:
 
@@ -60,19 +67,23 @@ From the repository root:
 docker compose up --build
 ```
 
-Open http://localhost:81. The home page is a login form. It posts to Eagle.Web, which calls Eagle.Api through the internal load balancer.
+Open http://localhost:81. The home page has phone-number and MPIN fields. Eagle.Web sends the login request through InternalLB to an Eagle.Api replica.
 
-Stop the stack with `docker compose down`.
+Stop the stack with:
 
-## Run a project locally
+```bash
+docker compose down
+```
 
-Build everything:
+## Run projects locally
+
+Build the solution:
 
 ```bash
 dotnet build Eagle.slnx
 ```
 
-Run one project (the HTTP profile is the default):
+Run projects using their HTTP launch profiles:
 
 ```bash
 dotnet run --project Eagle.Web
@@ -81,9 +92,9 @@ dotnet run --project DMS
 dotnet run --project Erefill
 ```
 
-In Development, Eagle.Api serves OpenAPI and Scalar. The HTTP launch profile opens Scalar at http://localhost:5081/scalar/v1. DMS and Erefill expose OpenAPI in Development as well.
+In Development, Eagle.Api serves OpenAPI and Scalar at http://localhost:5081/scalar/v1. DMS and E-refill expose OpenAPI in Development.
 
-Eagle.Web’s checked-in `Api:BaseUrl` is `http://api:7070/api/v1`, which matches the Docker network. For a local API, set `Api:BaseUrl` to `http://localhost:5081/api/v1` (user secrets, environment variable `Api__BaseUrl`, or a local settings file that is not committed).
+Eagle.Web's checked-in `Api:BaseUrl` is `http://api:7070/api/v1`, intended for a Docker network. For local runs, set it to `http://localhost:5081/api/v1` using user secrets, `Api__BaseUrl`, or a local settings file that is not committed. Eagle.Api's checked-in `ExternalApi` URLs target the local DMS and E-refill HTTP launch ports; Compose overrides them with service DNS names.
 
 ## APIs
 
@@ -91,26 +102,26 @@ Eagle.Web’s checked-in `Api:BaseUrl` is `http://api:7070/api/v1`, which matche
 
 | Method | Path | Description |
 | --- | --- | --- |
-| POST | `/api/v1/account/login` | Issues a JWT access token |
+| POST | `/api/v1/account/login-sync` | Checks a partner phone number and MPIN, then issues a JWT |
 
 Request body:
 
 ```json
-{ "username": "admin", "password": "password" }
+{ "phoneNumber": "959123456", "mpin": "1234" }
 ```
 
-The current login accepts that fixed pair and returns `{ "accessToken": "..." }` with an `Admin` role. Any other credentials return 401. The token uses the `Jwt` settings (issuer, audience, signing key, and `ExpiresInMinutes`). The response also logs the machine name of the API instance that handled the request, which is useful when several replicas are running.
+Login first checks whether DMS has an active partner for the submitted phone number. If found, Eagle.Api asks E-refill to verify the MPIN. A successful login returns `{ "accessToken": "..." }` with a `Partner` role. Invalid credentials return 401; an unavailable or failing downstream API returns 502. The token uses `Jwt:Issuer`, `Jwt:Audience`, `Jwt:Key`, and `Jwt:ExpiresInMinutes`.
 
-Eagle.Web’s login action calls this endpoint and returns `{ "success": true, "accessToken": "..." }` to the browser.
+Eagle.Web calls this endpoint and returns `{ "success": true, "accessToken": "..." }` to the browser after successful authentication.
 
-### DMS — `api/partners`
+### DMS — `api/v1/partners`
 
-Partners are stored in SQL Server (`Partner` and `PartnerHierarchy`). Creating a partner runs inside a serializable transaction and takes a SQL application lock (`DMS:Partner:Create`) so concurrent creates do not issue the same code. The partner code is the first letter of the partner type plus a six-digit sequence (`A000001`). An active partner with the same MSISDN returns 409.
+Partners are stored in SQL Server (`Partner` and `PartnerHierarchy`). Creating a partner runs in a serializable transaction and takes the SQL application lock `DMS:Partner:Create`, so concurrent creates do not issue the same code. The partner code is the first letter of the partner type plus a six-digit sequence, such as `A000001`. An active partner with the same MSISDN returns 409.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| POST | `/api/partners/create-sync` | Create an active partner |
-| GET | `/api/partners/by-msisdn-sync/{msisdn}` | Get the latest active partner for an MSISDN |
+| POST | `/api/v1/partners/create-sync` | Create an active partner |
+| GET | `/api/v1/partners/by-msisdn-sync/{msisdn}` | Get the latest active partner for an MSISDN |
 
 Create body:
 
@@ -118,30 +129,40 @@ Create body:
 { "partnerType": "Agent", "partnerMsisdn": 959123456 }
 ```
 
-`partnerType` is required, 1–50 characters, and must start with a letter. `partnerMsisdn` must be a positive integer.
+`partnerType` is required, 1–50 characters, and must start with a letter. `partnerMsisdn` must be a positive integer. The current API and database model represent MSISDN as an integer; this limits the values that fit and does not preserve leading zeros.
 
-### Erefill
+### E-refill — `api/v1/partner-mpins`
 
-Erefill is an ASP.NET Core Web API with an Entity Framework model for the `PartnerMpin` table (`Id`, `Guid`, `PartnerMsisdn`, `Mpin`, audit columns, `IsActive`). The `Controllers` folder is still empty, so there are no application endpoints yet. OpenAPI is mapped in Development.
+E-refill queries the `PartnerMpin` table and verifies the submitted MPIN for an active partner record.
 
-## Data
+| Method | Path | Description |
+| --- | --- | --- |
+| POST | `/api/v1/partner-mpins/verify-sync` | Verify the MPIN associated with an MSISDN |
+
+Request body:
+
+```json
+{ "msisdn": 959123456, "mpin": "1234" }
+```
+
+An existing active record returns `{ "isValid": true }` or `{ "isValid": false }`. If no active record exists, E-refill returns 404. The current implementation compares the supplied MPIN directly with the stored value; use an appropriate password-hashing scheme before using this for production credentials.
+
+## Data and database connectivity
 
 There are no EF migrations in the repository. The contexts map tables that already exist in SQL Server.
 
 | Database | Used by | Tables |
 | --- | --- | --- |
 | `DMS` | DMS | `Partner`, `PartnerHierarchy` |
-| `Erefill` | Erefill, Eagle.Api models | `PartnerMpin`, `SystemUser` |
+| `Erefill` | E-refill | `PartnerMpin` |
 
-DMS reads `ConnectionStrings:DefaultConnection`. Erefill’s `appsettings.json` defines the same key. Eagle.Api defines `ConnectionStrings:Erefill`. Some scaffolded contexts also contain a connection string in `OnConfiguring`; prefer configuration, user secrets, or environment variables for local machines.
+DMS and E-refill read `ConnectionStrings:DefaultConnection`. In Docker Compose, each service overrides this setting to connect to SQL Server on the Windows host through `host.docker.internal` and TCP port `14330`. Set the actual SQL Server port and credentials for your machine. The current Compose file contains local SQL credentials; do not commit real credentials. Move them to an untracked `.env` file, Docker secrets, or another secrets provider before sharing the configuration.
 
-Keep passwords and JWT signing keys out of source control. Use [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) or environment variables:
+The Compose connection strings use SQL Server Authentication. SSMS Windows Authentication uses the Windows user's identity, which a Linux container does not automatically inherit. Linux integrated authentication requires a configured domain/Kerberos identity and ticket; see [Microsoft.Data.SqlClient authentication](https://learn.microsoft.com/en-us/sql/connect/ado-net/sql/authentication-sql-server) and [Active Directory authentication for SQL Server on Linux](https://learn.microsoft.com/en-us/sql/linux/sql-server-linux-active-directory-auth-overview).
 
-```bash
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=DMS;Trusted_Connection=True;TrustServerCertificate=True;" --project DMS
-```
+To connect a container to SQL Server on the host, enable TCP/IP for the SQL Server instance, configure a reachable fixed port, and allow that port through the Windows Firewall. For local development, use a least-privilege SQL login and keep its password out of source control. For example, supply `ConnectionStrings__DefaultConnection` as an environment variable for each service rather than placing credentials in a committed settings file.
 
-Eagle.Api JWT keys: `Jwt:Key`, `Jwt:Issuer`, `Jwt:Audience`, `Jwt:ExpiresInMinutes`.
+Eagle.Api signing settings are `Jwt:Key`, `Jwt:Issuer`, `Jwt:Audience`, and `Jwt:ExpiresInMinutes`.
 
 ## Docker images
 
@@ -150,21 +171,22 @@ Images are built from the repository root so each Dockerfile can copy its projec
 ```bash
 docker build -f Eagle.Web/Dockerfile -t eagle-web:v1.0.0 .
 docker build -f Eagle.Api/Dockerfile -t eagle-api:v1.0.0 .
-docker build -f DMS/Dockerfile -t dms:v1.0.0 .
-docker build -f Erefill/Dockerfile -t erefill:v1.0.0 .
+docker build -f DMS/Dockerfile -t eagle-dms:v1.0.0 .
+docker build -f Erefill/Dockerfile -t eagle-erefill:v1.0.0 .
 docker build -f nginx/Dockerfile -t eagle-nginx:v1.0.0 .
 docker build -f InternalLB/Dockerfile -t eagle-internal-lb:v1.0.0 .
 ```
 
-Runtime images use `mcr.microsoft.com/dotnet/aspnet:10.0`. The nginx images use `nginx:alpine`.
+Runtime .NET images use `mcr.microsoft.com/dotnet/aspnet:10.0`. The nginx images use `nginx:alpine`.
 
 | Image | Container HTTP port |
 | --- | --- |
 | eagle-web | 8800 (`ASPNETCORE_HTTP_PORTS`) |
 | eagle-api | 7070 (`ASPNETCORE_HTTP_PORTS`) |
+| eagle-dms | 6060 (`ASPNETCORE_HTTP_PORTS`) |
+| eagle-erefill | 5050 (`ASPNETCORE_HTTP_PORTS`) |
 | eagle-nginx | 80, published as host **81** |
 | eagle-internal-lb | 6060 |
-| dms / erefill Dockerfiles | 6060 exposed |
 
 ## Repository layout
 
@@ -172,9 +194,9 @@ Runtime images use `mcr.microsoft.com/dotnet/aspnet:10.0`. The nginx images use 
 Eagle.slnx
 docker-compose.yml
 Eagle.Web/          MVC login UI
-Eagle.Api/          JWT login API
+Eagle.Api/          JWT login API and downstream API clients
 DMS/                Partner API and EF models
-Erefill/            Partner MPIN model and API host
+Erefill/            Partner MPIN verification API and EF model
 nginx/              Public reverse proxy
 InternalLB/         API load balancer
 ```
