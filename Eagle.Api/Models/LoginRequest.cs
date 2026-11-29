@@ -5,8 +5,8 @@ namespace Eagle.Api.Models;
 public sealed class LoginRequest
 {
     [Required]
-    public string Username { get; set; } = string.Empty;
+    public string PhoneNumber { get; set; } = string.Empty;
 
     [Required]
-    public string Password { get; set; } = string.Empty;
+    public string Mpin { get; set; } = string.Empty;
 }

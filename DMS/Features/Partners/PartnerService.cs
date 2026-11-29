@@ -59,6 +59,8 @@ public sealed class PartnerService(AppDbContext dbContext) : IPartnerService
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
+
+
         return partner;
     }
 
@@ -104,7 +106,6 @@ public sealed class PartnerService(AppDbContext dbContext) : IPartnerService
     }
 
     #endregion
-
 
     #region ParseSequence
     private static int ParseSequence(string partnerCode)

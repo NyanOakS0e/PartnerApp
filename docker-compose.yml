@@ -41,6 +41,8 @@ services:
 
     environment:
       ASPNETCORE_HTTP_PORTS: "7070"
+      ExternalApi__DMS: "http://dms:6060/api/v1/"
+      ExternalApi__Erefill: "http://erefill:5050/api/v1/"
     networks:
       - backend-network
 
@@ -52,6 +54,8 @@ services:
 
     environment:  
       ASPNETCORE_HTTP_PORTS: "7070"
+      ExternalApi__DMS: "http://dms:6060/api/v1/"
+      ExternalApi__Erefill: "http://erefill:5050/api/v1/"
     networks:
       - backend-network
 
@@ -63,8 +67,34 @@ services:
 
     environment:
       ASPNETCORE_HTTP_PORTS: "7070"
+      ExternalApi__DMS: "http://dms:6060/api/v1/"
+      ExternalApi__Erefill: "http://erefill:5050/api/v1/"
     networks:
-      - backend-network      
+      - backend-network
+
+  dms:
+    image: eagle-dms:v1.0.0
+    build:
+      context: .
+      dockerfile: DMS/Dockerfile
+    environment:
+      ASPNETCORE_HTTP_PORTS: "6060"
+      ConnectionStrings__DefaultConnection: "Server=host.docker.internal,14330;Database=DMS;User Id=admin;Password=sasa@123;Encrypt=True;TrustServerCertificate=True;"
+
+    networks:
+      - backend-network
+
+  erefill:
+    image: eagle-erefill:v1.0.0
+    build:
+      context: .
+      dockerfile: Erefill/Dockerfile
+    environment:
+      ASPNETCORE_HTTP_PORTS: "5050"
+      ConnectionStrings__DefaultConnection: "Server=host.docker.internal,14330;Database=Erefill;User Id=admin;Password=sasa@123;Encrypt=True;TrustServerCertificate=True;"
+
+    networks:
+      - backend-network
 
 
 networks:

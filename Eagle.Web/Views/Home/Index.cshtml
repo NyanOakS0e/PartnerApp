@@ -8,12 +8,12 @@
 
         <form id="login-form" asp-controller="Home" asp-action="Login" method="post">
             <div class="mb-3">
-                <label for="username" class="form-label">Username</label>
-                <input id="username" name="username" type="text" class="form-control" autocomplete="username" required />
+                <label for="phoneNumber" class="form-label">Phone number</label>
+                <input id="phoneNumber" name="phoneNumber" type="tel" class="form-control" autocomplete="tel" required />
             </div>
             <div class="mb-3">
-                <label for="password" class="form-label">Password</label>
-                <input id="password" name="password" type="password" class="form-control" autocomplete="current-password" required />
+                <label for="mpin" class="form-label">MPIN</label>
+                <input id="mpin" name="mpin" type="password" class="form-control" inputmode="numeric" autocomplete="current-password" required />
             </div>
             <button type="submit" class="btn btn-primary">Login</button>
         </form>

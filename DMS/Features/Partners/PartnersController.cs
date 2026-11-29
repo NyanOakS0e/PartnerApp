@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace DMS.Features.Partners;
 
 [ApiController]
-[Route("api/partners")]
+[Route("api/v1/partners")]
 public sealed class PartnersController(IPartnerService partnerService) : ControllerBase
 {
 
@@ -25,9 +25,12 @@ public sealed class PartnersController(IPartnerService partnerService) : Control
                 statusCode: StatusCodes.Status409Conflict,
                 title: "Partner already exists",
                 detail: "An active partner is already registered with this MSISDN.");
+
         }
 
         var response = ToResponse(partner);
+
+
         return CreatedAtAction(nameof(GetByMsisdn), new { msisdn = partner.PartnerMsisdn }, response);
     }
 
@@ -42,6 +45,10 @@ public sealed class PartnersController(IPartnerService partnerService) : Control
         int msisdn,
         CancellationToken cancellationToken)
     {
+
+        Console.WriteLine("inside DMS Get By MSISDN");
+
+
         if (msisdn <= 0)
         {
             var modelState = new ModelStateDictionary();
@@ -50,6 +57,8 @@ public sealed class PartnersController(IPartnerService partnerService) : Control
         }
 
         var partner = await partnerService.GetByMsisdnAsync(msisdn, cancellationToken);
+
+
         if (partner is null)
         {
             return Problem(
@@ -58,7 +67,11 @@ public sealed class PartnersController(IPartnerService partnerService) : Control
                 detail: "No active partner was found for this MSISDN.");
         }
 
+        Console.WriteLine(partner.PartnerMsisdn);
+
         return Ok(ToResponse(partner));
+
+        
     }
     #endregion
 

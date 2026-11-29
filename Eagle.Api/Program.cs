@@ -11,6 +11,10 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 
 builder.Services.AddControllers();
+builder.Services.AddHttpClient("DMS", client =>
+    client.BaseAddress = new Uri(builder.Configuration["ExternalApi:DMS"]!));
+builder.Services.AddHttpClient("Erefill", client =>
+    client.BaseAddress = new Uri(builder.Configuration["ExternalApi:Erefill"]!));
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -49,8 +53,11 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
-app.UseHttpsRedirection();
-
+if (!app.Environment.IsDevelopment() &&
+    !app.Environment.IsEnvironment("Docker"))
+{
+    app.UseHttpsRedirection();
+}
 app.UseAuthentication();
 app.UseAuthorization();
 

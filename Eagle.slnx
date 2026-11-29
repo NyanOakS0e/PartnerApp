@@ -9,6 +9,7 @@
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path="docker-compose.yml" />
+    <File Path="README.md" />
   </Folder>
   <Project Path="D:/C#_Projects/LevelUp/Eagle.Api/Eagle.Api.csproj" Id="8a9d5790-d343-43c9-9cbe-aeae7dd0ea4f" />
   <Project Path="D:/C#_Projects/LevelUp/Eagle.Web/Eagle.Web.csproj" />

@@ -17,35 +17,25 @@ public class HomeController : Controller
         _apiSettings = apiSettings.Value;
     }
 
+    #region Index
     public IActionResult Index()
     {
         return View();
     }
-
-    public IActionResult Privacy()
-    {
-        return View();
-    }
-
-    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error()
-    {
-        return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
-    }
-
+    #endregion
 
     #region Login
     [HttpPost]
-    public async Task<IActionResult> Login(string username, string password, CancellationToken cancellationToken)
+    public async Task<IActionResult> Login(string phoneNumber, string mpin, CancellationToken cancellationToken)
     {
         var client = _httpClientFactory.CreateClient();
-        var apiUrl = $"{_apiSettings.BaseUrl.TrimEnd('/')}/account/login";
+        var apiUrl = $"{_apiSettings.BaseUrl.TrimEnd('/')}/account/login-sync";
 
         try
         {
             using var loginResponse = await client.PostAsJsonAsync(
                 apiUrl,
-                new { username, password },
+                new { phoneNumber, mpin },
                 cancellationToken);
 
             if (!loginResponse.IsSuccessStatusCode)
