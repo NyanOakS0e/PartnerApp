@@ -1,3 +1,6 @@
+using Eagle.Api.Messaging.Configuration;
+using Eagle.Api.Messaging.Interfaces;
+using Eagle.Api.Messaging.Services;
 using Eagle.Api.ServiceInterfaces;
 using Eagle.Api.Services;
 using Microsoft.AspNetCore.Authentication;
@@ -17,6 +20,12 @@ builder.Services.AddHttpClient("Erefill", client =>
     client.BaseAddress = new Uri(builder.Configuration["ExternalApi:Erefill"]!));
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+
+#region RabbitMQ
+builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection(RabbitMqOptions.SectionName));
+
+builder.Services.AddSingleton<IOrderEventPublisher, RabbitMqPublisher>();
+#endregion
 
 #region JWT
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

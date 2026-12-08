@@ -14,5 +14,7 @@
   <Project Path="D:/C#_Projects/LevelUp/Eagle.Api/Eagle.Api.csproj" Id="8a9d5790-d343-43c9-9cbe-aeae7dd0ea4f" />
   <Project Path="D:/C#_Projects/LevelUp/Eagle.Web/Eagle.Web.csproj" />
   <Project Path="DMS/DMS.csproj" Id="ecc19676-abb2-472b-b3b8-47c3d99303e3" />
+  <Project Path="Eagle.Contracts/Eagle.Contracts.csproj" Id="f069c42f-8c19-4018-afb5-20d7be3c430e" />
+  <Project Path="Eagle.Worker/Eagle.Worker.csproj" Id="096c1b0b-fa99-4b50-86d9-427c87c09134" />
   <Project Path="Erefill/Erefill.csproj" Id="43ce5b80-4be9-4d1c-b8c6-c635d4ea069e" />
 </Solution>

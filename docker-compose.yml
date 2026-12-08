@@ -43,8 +43,17 @@ services:
       ASPNETCORE_HTTP_PORTS: "7070"
       ExternalApi__DMS: "http://dms:6060/api/v1/"
       ExternalApi__Erefill: "http://erefill:5050/api/v1/"
+      RabbitMQ__Host: "rabbitmq"
+      RabbitMQ__Port: "5672"
+      RabbitMQ__Username: "admin"
+      RabbitMQ__Password: "LocalRabbit@123" 
+      
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     networks:
       - backend-network
+
 
   api2:
     image: eagle-api:v1.0.0
@@ -56,6 +65,15 @@ services:
       ASPNETCORE_HTTP_PORTS: "7070"
       ExternalApi__DMS: "http://dms:6060/api/v1/"
       ExternalApi__Erefill: "http://erefill:5050/api/v1/"
+      RabbitMQ__Host: "rabbitmq"
+      RabbitMQ__Port: "5672"
+      RabbitMQ__Username: "admin"
+      RabbitMQ__Password: "LocalRabbit@123"
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
     networks:
       - backend-network
 
@@ -69,6 +87,15 @@ services:
       ASPNETCORE_HTTP_PORTS: "7070"
       ExternalApi__DMS: "http://dms:6060/api/v1/"
       ExternalApi__Erefill: "http://erefill:5050/api/v1/"
+      RabbitMQ__Host: "rabbitmq"
+      RabbitMQ__Port: "5672"
+      RabbitMQ__Username: "admin"
+      RabbitMQ__Password: "LocalRabbit@123"
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
     networks:
       - backend-network
 
@@ -97,6 +124,54 @@ services:
       - backend-network
 
 
+  rabbitmq:
+    image: rabbitmq:4-management  
+    container_name: rabbitmq
+    hostname: rabbitmq
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: LocalRabbit@123
+    
+    networks:
+      - backend-network    
+
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build:
+      context: .
+      dockerfile: Eagle.Worker/Dockerfile
+    container_name: eagle-worker
+    environment:
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__Port: 5672
+      RabbitMQ__Username: admin
+      RabbitMQ__Password: LocalRabbit@123
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend-network
+    restart: unless-stopped
+    
+
+
 networks:
   frontend-network:
   backend-network:
+
+volumes:
+  rabbitmq_data:

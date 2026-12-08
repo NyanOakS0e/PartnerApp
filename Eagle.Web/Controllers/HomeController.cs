@@ -24,6 +24,39 @@ public class HomeController : Controller
     }
     #endregion
 
+    #region TestMessageProducer
+    [HttpPost]
+    public async Task<IActionResult> TestMessageProducer(CancellationToken cancellationToken)
+    {
+        var client = _httpClientFactory.CreateClient();
+        var apiUrl = $"{_apiSettings.BaseUrl.TrimEnd('/')}/order/test-publish-sync";
+
+        try
+        {
+            using var publishResponse = await client.PostAsync(apiUrl, content: null, cancellationToken);
+            if (!publishResponse.IsSuccessStatusCode)
+            {
+                return StatusCode(StatusCodes.Status502BadGateway, new
+                {
+                    success = false,
+                    message = "The message could not be published. Check the Eagle.Api and RabbitMQ logs."
+                });
+            }
+
+            var responseBody = await publishResponse.Content.ReadAsStringAsync(cancellationToken);
+            return Content(responseBody, "application/json");
+        }
+        catch (HttpRequestException)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway, new
+            {
+                success = false,
+                message = "The message producer service is unavailable."
+            });
+        }
+    }
+    #endregion
+
     #region Login
     [HttpPost]
     public async Task<IActionResult> Login(string phoneNumber, string mpin, CancellationToken cancellationToken)
